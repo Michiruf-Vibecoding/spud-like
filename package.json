@@ -1,0 +1,29 @@
+{
+  "name": "brotatolike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc",
+    "preview": "vite preview",
+    "share": "npm run build && node publish-game.mjs dist --title \"Spudlike\"",
+    "test": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "@fontsource/lilita-one": "^6.0.0",
+    "@fontsource/nunito": "^6.0.1",
+    "@purrnet/cheetah": "^0.52.0",
+    "@purrnet/three": "^0.52.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
+    "@purrnet/vite": "^0.52.0",
+    "@types/node": "^24.19.5",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}
