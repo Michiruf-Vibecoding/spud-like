@@ -1,7 +1,7 @@
 // Every model, and what moves in it each frame. Weapons, heroes and the gem are also drawn once as pictures for the menus.
 import * as THREE from "three";
 import type { Simulation } from "@purrnet/three";
-import { ball, blob, block, cone, eyes, flashed, flat, glowing, iced, ink, leaf, merge, piece, potato, ring, toon, tube, type Part } from "./art.js";
+import { ball, blob, block, cone, ease, eyes, flashed, flat, frame, glowing, iced, ink, leaf, merge, piece, potato, ring, toon, tube, type Part } from "./art.js";
 import { Enemy } from "./enemy.js";
 import { blastFx, spawnFx } from "./fx.js";
 import { Hero } from "./hero.js";
@@ -20,13 +20,13 @@ const clock = () => performance.now() / 1000;
 const SKIN = "#e9ab57", SPOT = "#c98637";
 const face: Part[] = [
     { g: potato, c: SKIN, at: [0, 0.8, 0], s: 0.55 },
-    { g: blob, c: SPOT, at: [0.36, 0.55, 0.36], s: [0.07, 0.05, 0.05] },
-    { g: blob, c: SPOT, at: [-0.42, 1.12, 0.12], s: [0.05, 0.07, 0.06] },
-    { g: blob, c: SPOT, at: [-0.3, 0.42, 0.4], s: [0.05, 0.04, 0.04] },
-    { g: blob, c: SPOT, at: [0.1, 0.7, -0.58], s: [0.09, 0.07, 0.05] },
-    { g: blob, c: SPOT, at: [-0.2, 1.05, -0.45], s: [0.06, 0.08, 0.05] },
+    { g: blob, c: SPOT, at: [0.36, 0.55, 0.36], s: [0.07, 0.05, 0.05], line: 0 },
+    { g: blob, c: SPOT, at: [-0.42, 1.12, 0.12], s: [0.05, 0.07, 0.06], line: 0 },
+    { g: blob, c: SPOT, at: [-0.3, 0.42, 0.4], s: [0.05, 0.04, 0.04], line: 0 },
+    { g: blob, c: SPOT, at: [0.1, 0.7, -0.58], s: [0.09, 0.07, 0.05], line: 0 },
+    { g: blob, c: SPOT, at: [-0.2, 1.05, -0.45], s: [0.06, 0.08, 0.05], line: 0 },
 ];
-const mouth: Part = { g: blob, c: "#7a2b2b", at: [0, 0.62, 0.55], s: [0.12, 0.05, 0.05] };
+const mouth: Part = { g: blob, c: "#7a2b2b", at: [0, 0.62, 0.55], s: [0.12, 0.05, 0.05], line: 0 };
 const looks: Record<number, Part[]> = {
     [C_ROUNDED]: [...face, ...eyes(0.93, 0.44, 0.17, 0.14), mouth,
         { g: leaf, c: "#5fbf4a", at: [0, 1.42, 0], s: 0.24, r: [0, 0.3, 0.6] }, { g: leaf, c: "#7ad65c", at: [0, 1.42, 0], s: 0.28, r: [0.2, -0.2, -0.5] }],
@@ -103,16 +103,17 @@ export function showHero(hero: Hero, model: THREE.Object3D, flash: number): void
     const dx = model.position.x - u.x, dz = model.position.z - u.z, moved = Math.hypot(dx, dz);
     u.x = model.position.x;
     u.z = model.position.z;
-    u.pace += ((moved > 0.008 ? 1 : 0) - u.pace) * 0.25;
+    const going = moved > 0.5 * frame.dt;
+    u.pace += ((going ? 1 : 0) - u.pace) * ease(14);
     u.walk += moved * 3.4;
-    if (moved > 0.008) {
+    if (going) {
         const to = Math.atan2(dx, dz);
-        u.turn += Math.atan2(Math.sin(to - u.turn), Math.cos(to - u.turn)) * 0.2;
+        u.turn += Math.atan2(Math.sin(to - u.turn), Math.cos(to - u.turn)) * ease(13);
     }
-    const swing = Math.sin(u.walk), breath = Math.sin(clock() * 3 + hero.seat) * 0.025 * (1 - u.pace);
-    body.rotation.set(-0.36, Math.sin(u.turn) * 0.8, swing * 0.13 * u.pace, "YXZ");
-    body.position.y = 0.08 + Math.abs(swing) * 0.14 * u.pace;
-    body.scale.set(1 + flash * 0.25 - breath, 1 - flash * 0.25 + breath, 1 + flash * 0.25 - breath);
+    const swing = Math.sin(u.walk), breath = Math.sin(clock() * 3 + hero.seat) * 0.012 * (1 - u.pace);
+    body.rotation.set(-0.36, Math.sin(u.turn) * 0.8, swing * 0.05 * u.pace, "YXZ");
+    body.position.y = 0.08 + swing * swing * 0.08 * u.pace;
+    body.scale.set(1 + flash * 0.12 - breath, 1 - flash * 0.12 + breath, 1 + flash * 0.12 - breath);
     body.children[0].children[0].material = flash > 0.6 ? flashed : toon;
     feet.forEach((one: THREE.Object3D, i: number) => {
         const side = i ? 1 : -1, step = Math.sin(u.walk + (i ? Math.PI : 0)) * u.pace;
@@ -134,9 +135,9 @@ export function showHero(hero: Hero, model: THREE.Object3D, flash: number): void
         const angle = count === 1 ? 0.6 : i * Math.PI * 2 / count + Math.PI / 6, kick = hero.weaponKick[i] ?? 99, id = hero.weaponId[i];
         const melee = id === W_KNIFE || id === W_CLUB, busy = kick < 40, want = busy ? hero.weaponAim[i] ?? 0 : u.turn;
         const spin = weapon.userData.aim ?? want;
-        const aim = weapon.userData.aim = kick < 3 ? want : spin + Math.atan2(Math.sin(want - spin), Math.cos(want - spin)) * 0.25;
+        const aim = weapon.userData.aim = kick < 3 ? want : spin + Math.atan2(Math.sin(want - spin), Math.cos(want - spin)) * ease(17);
         const out = id === W_KNIFE ? Math.max(0, 1 - Math.abs(kick - 2) / 5) * 1.5 : id === W_CLUB ? Math.max(0, 1 - kick / 10) * 0.8 : -Math.max(0, 1 - kick / 5) * 0.28;
-        weapon.position.set(Math.sin(angle) * 0.92 + Math.sin(aim) * out, 0.72 + Math.sin(clock() * 3 + i) * 0.03, Math.cos(angle) * 0.85 + Math.cos(aim) * out);
+        weapon.position.set(Math.sin(angle) * 0.92 + Math.sin(aim) * out, 0.72, Math.cos(angle) * 0.85 + Math.cos(aim) * out);
         weapon.rotation.set(melee ? 0 : -Math.max(0, 1 - kick / 5) * 0.4, aim + (id === W_CLUB && kick < 9 ? 1.4 - kick / 9 * 2.8 : 0), 0, "YXZ");
         weapon.scale.setScalar(1.05);
     });
@@ -146,8 +147,8 @@ export function showHero(hero: Hero, model: THREE.Object3D, flash: number): void
 
 const crownLeaves = (y: number, s: number, c: string, n = 5): Part[] => Array.from({ length: n }, (_, i) => ({ g: leaf, c, at: [0, y, 0] as const, s, r: [0.5, i * 6.283 / n, 0] as const }));
 const teeth = (y: number, z: number, wide: number, n: number, s: number): Part[] => [
-    { g: blob, c: "#3b0d18", at: [0, y, z], s: [wide, s * 1.5, 0.12] },
-    ...Array.from({ length: n }, (_, i): Part => ({ g: cone, c: "#fff6e0", at: [((i + 0.5) / n - 0.5) * wide * 1.7, y + (i % 2 ? -s * 0.6 : s * 0.6), z + 0.08], s: [s * 0.55, s * 1.4, s * 0.4], r: [i % 2 ? 0 : Math.PI, 0, 0] })),
+    { g: blob, c: "#3b0d18", at: [0, y, z], s: [wide, s * 1.5, 0.12], line: 0.4 },
+    ...Array.from({ length: n }, (_, i): Part => ({ g: cone, c: "#fff6e0", at: [((i + 0.5) / n - 0.5) * wide * 1.7, y + (i % 2 ? -s * 0.6 : s * 0.6), z + 0.08], s: [s * 0.55, s * 1.4, s * 0.4], r: [i % 2 ? 0 : Math.PI, 0, 0], line: 0 })),
 ];
 const enemyParts: Record<number, Part[]> = {
     // A turnip
@@ -178,7 +179,7 @@ function enemyModel(enemy: Enemy): THREE.Object3D {
     body.visible = false;
     cross.position.y = 0.06;
     model.add(body, cross);
-    Object.assign(model.userData, { body, cross, hp: enemy.hp, flash: 0, born: 0, phase: Math.random() * 6 });
+    Object.assign(model.userData, { body, cross, hp: enemy.hp, face: 0, flash: 0, born: 0, phase: Math.random() * 6 });
     return model;
 }
 
@@ -200,16 +201,17 @@ export function showEnemy(enemy: Enemy, model: THREE.Object3D): void {
     if (enemy.hp < u.hp) u.flash = 1;
     const large = enemy.kind >= E_ELITE;
     u.hp = enemy.hp;
-    u.flash = Math.max(0, u.flash - 0.14);
+    u.flash = Math.max(0, u.flash - 8.4 * frame.dt);
     (body.children[0] as THREE.Mesh).material = u.flash > 0.45 ? (large ? glowing : flashed) : enemy.slowed > 0 ? iced : toon;
     // They hop, and land soft. Big ones slower.
-    const hop = t * (8 / (0.6 + wide)) * (enemy.slowed > 0 ? 0.5 : 1) + u.phase, up = Math.abs(Math.sin(hop)), rise = Math.min(1, (t - u.born) * 6), pop = u.flash * (large ? 0.03 : 0.18);
-    const crouch = enemy.windup > 0 ? 0.35 : 0, land = (1 - up) * 0.12;
-    body.position.set(crouch ? Math.sin(t * 60) * 0.05 : 0, crouch ? 0 : up * 0.22 * Math.min(1, wide * 1.4), 0);
+    const hop = t * (8 / (0.6 + wide)) * (enemy.slowed > 0 ? 0.5 : 1) + u.phase, up = Math.sin(hop) ** 2, rise = Math.min(1, (t - u.born) * 6), pop = u.flash * (large ? 0.015 : 0.08);
+    const crouch = enemy.windup > 0 ? 0.35 : 0, land = (1 - up) * 0.045;
+    body.position.set(crouch ? Math.sin(t * 60) * 0.05 : 0, crouch ? 0 : up * 0.16 * Math.min(1, wide * 1.4), 0);
     body.scale.set((1 + land + pop + crouch * 0.5) * rise, (1 - land - pop - crouch) * rise, (1 + land + pop + crouch * 0.5) * rise);
     // Everyone turns their face to the camera, and only leans to where they go: from up here, backs say nothing
     const heading = 2 * Math.atan2(model.quaternion.y, model.quaternion.w);
-    body.rotation.set(enemy.dash > 0 ? 0.25 : -0.42, Math.sin(heading) * 0.85 - heading, Math.sin(hop) * 0.1, "YXZ");
+    u.face += (Math.sin(heading) - u.face) * ease(9);
+    body.rotation.set(enemy.dash > 0 ? 0.25 : -0.42, u.face * 0.85 - heading, Math.sin(hop) * 0.03, "YXZ");
 }
 
 // --- Pickups, shots, turrets ---
@@ -246,7 +248,7 @@ const turretHead = merge([{ g: ball, c: "#f5c431", s: [0.34, 0.28, 0.36] }, { g:
 export function showTurret(turret: Turret, model: THREE.Object3D): void { model.children[1]!.rotation.y = turret.aim; }
 
 export function addModels(sim: Simulation): void {
-    const bullet = new THREE.SphereGeometry(1, 10, 8), shot = new THREE.SphereGeometry(1, 12, 10);
+    const bullet = merge([{ g: new THREE.SphereGeometry(1, 16, 12), c: "#ffffff", line: 0.8 }]), shot = bullet;
     const yellow = flat("#fff2a8"), orange = flat("#ff8f1f"), pink = flat("#ff4fd0"), light = flat("#ffd9f7");
     const flying = (g: THREE.BufferGeometry, m: THREE.Material, s: readonly [number, number, number], inner?: THREE.Material) => {
         const model = new THREE.Group(), one = new THREE.Group(), mesh = new THREE.Mesh(g, m);
@@ -280,9 +282,10 @@ export function addModels(sim: Simulation): void {
     });
 }
 
-// --- Pictures for the menus, as CSS classes: .pic-hero0, .pic-weapon3, .pic-gem ... ---
+// --- Pictures for the menus, as CSS classes: .pic-hero0s1 (character, seat), .pic-weapon3t1, .pic-gem ... ---
 
-export function drawPictures(): void {
+/** `everyone` adds the enemies, which no menu shows. */
+export function drawPictures(everyone = false): void {
     const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
     renderer.setSize(220, 220);
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50), rules: string[] = [];
@@ -300,11 +303,12 @@ export function drawPictures(): void {
         rules.push(`.pic-${name}{background-image:url(${renderer.domElement.toDataURL()})}`);
         scene.remove(model);
     };
-    for (let i = 0; i < CHARACTER_COUNT; i++) take(`hero${i}`, bodyOf(i, 0), [0.05, 0.35, 0]);
+    for (let i = 0; i < CHARACTER_COUNT; i++) for (let seat = 0; seat < SEAT_COLORS.length; seat++) take(`hero${i}s${seat}`, bodyOf(i, seat), [0.05, 0.35, 0]);
     for (let i = 0; i < WEAPON_COUNT; i++) for (let tier = 1; tier <= 4; tier++) take(`weapon${i}t${tier}`, weaponOf(i, tier), i === W_KNIFE || i === W_CLUB ? [1.15, 0.75, 0.5] : [0.3, 1.15, 0.12]);
     take("gem", gemGeometry, [0.2, 0.5, 0]);
     take("crate", crateGeometry, [0.35, 0.5, 0]);
     take("boss", enemyGeometries.get(E_BOSS)!, [0, 0.2, 0]);
+    if (everyone) for (const [kind, geometry] of enemyGeometries) take(`enemy${kind}`, geometry, [0, 0.25, 0]);
     renderer.dispose();
     renderer.forceContextLoss();
     const style = document.createElement("style");

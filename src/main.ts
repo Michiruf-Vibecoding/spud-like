@@ -5,6 +5,7 @@ import "@fontsource/nunito/900.css";
 import * as THREE from "three";
 import { Simulation } from "@purrnet/three";
 import { game } from "./game/game.js";      // written by the build
+import { ease, frame } from "./art.js";
 import { Catalog } from "./catalog.js";
 import { Director } from "./director.js";
 import { Enemy } from "./enemy.js";
@@ -32,15 +33,16 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.03;
-Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 18, bottom: -18, near: 1, far: 60 });
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 21, bottom: -21, near: 1, far: 70 });
+sun.position.set(-9, 26, 7);         // stays where it is, over the whole garden: shadows that move with the camera shimmer
 scene.add(sun, sun.target);
 buildWorld(scene);
 addFx(scene);
-drawPictures();
 
 // ?desync runs every tick twice and reports a difference. The end-to-end test uses it.
 const testing = new URLSearchParams(location.search).has("desync"), measured = new URLSearchParams(location.search).has("measure");
 // Before you publish the page yourself, add projectKey: your free public key from purrnet.dev.
+drawPictures(testing);
 const sim = await Simulation.load(game, { scene, canvas, desyncCheck: testing, ...(testing ? { timeTravel: { keepSeconds: 10 } } : {}) });
 addInvite(sim);
 addModels(sim);
@@ -84,8 +86,11 @@ setQuality(quality);
 resize();
 
 const follow = new THREE.Vector3();
-let zoom = 0.6, found = false;
+let zoom = 0.6, found = false, lastDrawn = performance.now();
 renderer.setAnimationLoop(() => {
+    const now = performance.now();
+    frame.dt = Math.min(0.1, (now - lastDrawn) / 1000);
+    lastDrawn = now;
     watchSpeed();
     sendStick();
     sim.frame();
@@ -95,15 +100,13 @@ renderer.setAnimationLoop(() => {
     const model = watched && sim.modelOf(watched);
     if (model) {
         focus.copy(model.position);
-        if (found) follow.lerp(model.position, 0.12);
+        if (found) follow.lerp(model.position, ease(8));
         else follow.copy(model.position);
         found = true;
     }
-    zoom += ((Director.phase === WAVE ? 1 : 0.72) - zoom) * 0.04;       // closer while nobody fights
+    zoom += ((Director.phase === WAVE ? 1 : 0.72) - zoom) * ease(2.4);       // closer while nobody fights
     camera.position.set(follow.x, 21 * zoom * tall, follow.z + 14.5 * zoom * tall);
     camera.lookAt(follow);
-    sun.position.set(follow.x - 9, 22, follow.z + 7);
-    sun.target.position.copy(follow);
     drawUi();
     drawFx(camera);
     renderer.render(scene, camera);

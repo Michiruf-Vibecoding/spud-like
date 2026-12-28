@@ -8,15 +8,17 @@ const game = await start(5199);
 const { problems } = game;
 const shot = (page, name) => page.screenshot({ path: `test-results/${name}.png` });
 const close = (page) => page.context().browser().close();
-// The parts don't depend on each other, so they run at the same time, each in browsers of its own
+// The parts don't depend on each other, so they run at the same time, each in browsers of its own.
+// `alone` is for the one that goes over the network: it waits, or a busy computer looks like a bad connection
 const parts = [];
-function part(name, run) {
+function part(name, run, alone) {
     const lines = [];
     const check = (ok, what) => {
         lines.push(`${ok ? "ok  " : "FAIL"} ${what}`);
         if (!ok) problems.push(`${name}: ${what}`);
     };
-    parts.push(run(check).catch((error) => check(false, error.message)).then(() => console.log(`\n${name}\n${lines.join("\n")}`)));
+    const before = alone ? Promise.all(parts) : Promise.resolve();
+    parts.push(before.then(() => run(check)).catch((error) => check(false, error.message)).then(() => console.log(`\n${name}\n${lines.join("\n")}`)));
 }
 /** Answers crates and levels until the shop itself is open. */
 async function toShop(page) {
@@ -238,15 +240,24 @@ part("Two players in one room", async (check) => {
     await until(host, "the guest moving", (r) => theirs(r).z > z + 1);
     await guest.keyboard.up("KeyS");
     check(true, "the host sees the guest move");
+    // Nobody steers them for the rest of this, and a run that ends drops who is away
+    for (const page of [host, guest]) { await call(page, "giveStat", 0, 5000); await until(page, "being sturdy", (r) => r.me.maxHp > 5000); }
     await until(host, "a shared gem", (r) => r.heroes.every((h) => h.gems > 0) || r.phase === SHOP, 45);
     await shot(guest, "12-coop");
 
-    const same = async (when) => {
+    /** One tick's world on each page. Null where a page doesn't have that tick to show, which says nothing about the worlds. */
+    const worlds = async () => {
         const last = await Promise.all([host, guest].map((p) => p.evaluate(() => window.sim.travel.last)));
         const tick = Math.max(...last) + 5;
-        const hashes = await Promise.all([host, guest].map(async (p) => {
+        return Promise.all([host, guest].map(async (p, i) => {
             await p.waitForFunction((t) => window.sim.travel.last >= t, tick, { timeout: 15000 });
-            await p.evaluate((t) => { if (!window.sim.pause() || !window.sim.showTick(t)) throw new Error(`cannot show tick ${t}`); }, tick);
+            const refused = await p.evaluate((t) => {
+                const { sim } = window, { kept, last, state } = sim.travel, paused = sim.pause();
+                if (paused && sim.showTick(t)) return "";
+                sim.resume();
+                return JSON.stringify({ kept, last, state, paused, status: sim.status });
+            }, tick);
+            if (refused) { console.log(`     ${i ? "guest" : "host"} can't show tick ${tick}: ${refused}`); return null; }
             const hash = await (await p.waitForFunction((t) => {
                 const { state, shown, hash } = window.sim.travel;
                 return state === "paused" && shown === t && !/^0*$/.test(hash) && hash;
@@ -254,7 +265,11 @@ part("Two players in one room", async (check) => {
             await p.evaluate(() => window.sim.resume());
             return hash;
         }));
-        check(hashes[0] === hashes[1], `both machines have the same world ${when} (${hashes.join(" / ")})`);
+    };
+    const same = async (when) => {
+        let hashes = await worlds();
+        for (let i = 0; i < 2 && hashes.includes(null); i++) { await host.waitForTimeout(500); hashes = await worlds(); }
+        check(hashes[0] !== null && hashes[0] === hashes[1], `both machines have the same world ${when} (${hashes.join(" / ")})`);
     };
     await same("in a wave");
 
@@ -285,7 +300,57 @@ part("Two players in one room", async (check) => {
     await until(guest, "going on", (r) => r.phase !== WAVE || r.ticksLeft < s.ticksLeft);
     check(true, "the match goes on after the room's opener is gone");
     await close(guest);
-});
+}, true);
+
+part("Four players, two of them late", async (check) => {
+    const names = ["one", "two", "three", "four"], pages = [];
+    const join = async (name) => {
+        const page = await game.open(name, "", { title: true });
+        await page.fill("#code", room);
+        await page.click("[data-do=join]");
+        pages.push(page);
+        return page;
+    };
+    const all = (what, test) => Promise.all(pages.map((p, i) => until(p, `${names[i]}: ${what}`, test, 40)));
+    pages.push(await game.open("one", "", { title: true }));
+    await pages[0].click("[data-do=host]");
+    const { room } = (await until(pages[0], "a room", (r) => r.status.room, 40)).status;
+    await join("two");
+    await all("two players", (r) => r.heroes.length === 2);
+    for (const p of pages) await call(p, "setReady", true);
+    await all("wave 1", (r) => r.phase === WAVE);
+    for (const p of pages) await call(p, "giveStat", 0, 5000);
+
+    const three = await join("three");
+    await all("three players", (r) => r.heroes.length === 3 && r.me);
+    let s = await read(three);
+    check(s.phase === WAVE && s.me.standing && s.me.weaponId.length > 0, "who joins in a wave fights at once, armed");
+    await call(three, "giveStat", 0, 5000);
+    await call(pages[0], "endWave");
+    await all("the shop", (r) => r.phase === SHOP);
+
+    const four = await join("four");
+    await all("four players", (r) => r.heroes.length === 4 && r.me);
+    s = await toShop(four);
+    check(s.me.weaponId.length > 0 && s.me.offerKind.some((k) => k >= 0), `who joins in the shop has a weapon and offers (${s.me.offerKind})`);
+    await shot(four, "14-four-shop");
+    check(new Set(s.heroes.map((h) => h.seat)).size === 4, "everyone has a seat, and a color, of their own");
+
+    const five = await game.open("five", "", { title: true });
+    await five.fill("#code", room);
+    await five.click("[data-do=join]");
+    await five.waitForFunction(() => /full/i.test(document.querySelector("#note")?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
+    const told = await five.evaluate(() => document.querySelector("#note")?.textContent);
+    check(/full/i.test(told ?? "") && (await read(pages[0])).heroes.length === 4, `a fifth is told the room is full ("${told}")`);
+    await close(five);
+
+    for (const p of pages) { await toShop(p); await call(p, "setReady", true); }
+    await all("wave 2", (r) => r.phase === WAVE && r.wave === 2 && r.heroes.every((h) => h.standing));
+    check(true, "all four go on to wave 2 together");
+    await pages[0].waitForTimeout(3000);
+    await shot(pages[0], "15-four-wave");
+    await Promise.all(pages.map(close));
+}, true);
 
 await Promise.all(parts);
 await game.stop();

@@ -110,7 +110,7 @@ export function drawFx(camera: THREE.PerspectiveCamera): void {
     const now = performance.now(), dt = Math.min(0.05, (now - before) / 1000);
     before = now;
     trauma = Math.max(0, trauma - dt * 1.9);
-    const kick = trauma * trauma * 0.75;
+    const kick = trauma * trauma * 0.4;
     camera.position.x += Math.sin(now * 0.061) * kick;
     camera.position.y += Math.sin(now * 0.047 + 2) * kick;
     camera.updateMatrixWorld();
@@ -192,7 +192,6 @@ export function shootFx(melee: boolean, at: Point, aim: number, reach: number, h
     }
     const tip = { x: at.x + x * 1.5, y: 0.8, z: at.z + z * 1.5 };
     for (let i = 0; i < 3; i++) bit(tip, i ? "#ffd15c" : "#ffffff", 6, 1.5, i ? 0.12 : 0.2, 0.12, 2, aim + between(-0.5, 0.5));
-    if (nearby(at) < 1) shake(0.035);
     play("shoot");
 }
 export function pickupFx(kind: number, at: Point): void {

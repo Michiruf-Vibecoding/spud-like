@@ -73,7 +73,17 @@ async function phone() {
     await page.waitForTimeout(2200);
     await shot(page, "phone-shop");
 }
-await Promise.all([menus(), results(), phone(), fight("zoo", 1, [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5], [], 1), fight("boss", 10, [0, 1, 2, 3], [14, 14, 15, 15], 3)]).catch((e) => { console.log(e.message); process.exitCode = 1; });
+async function models() {
+    const page = await game.open("models", "", { quality: 3, viewport: { width: 1320, height: 660 } });
+    await page.evaluate(() => {
+        const names = [...[0, 1, 2, 3].map((i) => `hero${i}s${i}`), ...[0, 1, 2, 3, 4, 5, 6].map((i) => `enemy${i}`), "crate"];
+        document.body.innerHTML = `<div style="position:fixed;inset:0;z-index:9;background:#9a7672;display:grid;grid-template-columns:repeat(6,220px)">${names.map((n) => `<i class="pic pic-${n}" style="height:220px"></i>`).join("")}</div>`;
+    });
+    await page.waitForTimeout(300);
+    await shot(page, "models");
+}
+const batches = [() => [menus(), models(), phone()], () => [ results(), fight("zoo", 1, [0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5], [], 1), fight("boss", 10, [0, 1, 2, 3], [14, 14, 15, 15], 3)]];
+for (const batch of batches) await Promise.all(batch()).catch((e) => { console.log(e.message); process.exitCode = 1; });
 await game.stop();
 console.log(game.problems.join("\n") || "no errors");
 process.exit();

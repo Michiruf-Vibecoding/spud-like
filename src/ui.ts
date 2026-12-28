@@ -54,7 +54,7 @@ const weaponPicture = (id: number, tier: number) => `<i class="pic pic-weapon${i
 const readyButton = (me: Hero, label: string) => button("ready", me.ready ? "Waiting… (cancel)" : label, { look: me.ready ? "big quiet" : "big go" });
 
 function party(heroes: readonly Hero[]): string {
-    return `<div class="party">${heroes.map((h) => `<div class="mate ${h.ready ? "set" : ""}" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}"></i>
+    return `<div class="party">${heroes.map((h) => `<div class="mate ${h.ready ? "set" : ""}" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}s${h.seat % 4}"></i>
         <span>${h.isOwner ? "You" : `Player ${h.seat + 1}`}<small>${h.away ? "away" : h.ready ? "Ready!" : "choosing…"}</small></span></div>`).join("")}</div>`;
 }
 function statList(me: Hero): string {
@@ -81,7 +81,7 @@ function titleScreen(): string {
 function chooseScreen(me: Hero, heroes: readonly Hero[]): string {
     const potatoes = CHARACTERS.map(({ name, text }, id) => {
         const item = Catalog.charItem[id]!;
-        return `<button class="potato ${me.character === id ? "on" : ""}" data-do="character" data-slot="${id}" ${me.ready ? "disabled" : ""}><i class="pic pic-hero${id}"></i><h4>${name}</h4><p>${text}</p>
+        return `<button class="potato ${me.character === id ? "on" : ""}" data-do="character" data-slot="${id}" ${me.ready ? "disabled" : ""}><i class="pic pic-hero${id}s${me.seat % 4}"></i><h4>${name}</h4><p>${text}</p>
             <div class="text">${modLines(Catalog.charFrom[id]!, Catalog.charTo[id]!)}</div>
             <div class="kit">${weaponPicture(Catalog.charWeapon[id]!, 1)}${item >= 0 ? `<span class="chip" style="--tier:${TIER_COLORS[Catalog.itemTier[item]! - 1]}" title="${ITEMS[item]!.name}">${icon(ITEMS[item]!.icon)}</span>` : ""}</div></button>`;
     }).join("");
@@ -123,7 +123,7 @@ function shopScreen(me: Hero, heroes: readonly Hero[]): string {
 
 function overScreen(me: Hero, heroes: readonly Hero[]): string {
     return `<div class="sheet"><h1 class="${Director.won ? "won" : "lost"}">${Director.won ? "Victory!" : "Mashed."}</h1><p>${Director.won ? "The garden is yours." : `The vegetables got you in wave ${Director.wave}.`}</p>
-        <div class="results">${heroes.map((h) => `<div class="result" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}"></i><h4>${h.isOwner ? "You" : `Player ${h.seat + 1}`}</h4>
+        <div class="results">${heroes.map((h) => `<div class="result" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}s${h.seat % 4}"></i><h4>${h.isOwner ? "You" : `Player ${h.seat + 1}`}</h4>
             <div><b>${h.kills}</b> kills</div><div>Level <b>${h.level}</b></div><div class="kit">${h.weaponId.map((id, i) => weaponPicture(id, h.weaponTier[i]!)).join("")}</div></div>`).join("")}</div>${bagOf(me)}
         <div class="row">${button("character-again", "Change potato", { look: "quiet" })}${Director.won && !Director.endless ? button("endless", "Endless mode") : ""}${readyButton(me, "New run")}</div><div id="note"></div></div>`;
 }
@@ -237,7 +237,7 @@ export function addUi(sim: Simulation): () => void {
             <div class="bar xp"><i style="width:${100 * me.xp / me.xpNeeded}%"></i><span>LV ${me.level}</span></div>
             <div class="wealth">${GEM}<b>${me.gems}</b>${Director.bag ? `<small>+${Director.bag}</small>` : ""}${"<em></em>".repeat(Math.min(6, me.levelUps))}${'<i class="gem pic-crate"></i>'.repeat(Math.min(4, me.crates))}</div>
             ${me.standing ? "" : '<div class="down">You\'re down! Back after this wave.</div>'}`);
-        write(team, !fighting ? "" : heroes.filter((h) => !h.isOwner).map((h) => `<div class="mate" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}"></i><div class="bar hp"><i style="width:${h.standing ? 100 * h.hp / h.maxHp : 0}%"></i><span>${h.away ? "away" : h.standing ? h.hp : "down"}</span></div></div>`).join(""));
+        write(team, !fighting ? "" : heroes.filter((h) => !h.isOwner).map((h) => `<div class="mate" style="--seat:${color(h.seat)}"><i class="pic pic-hero${h.character}s${h.seat % 4}"></i><div class="bar hp"><i style="width:${h.standing ? 100 * h.hp / h.maxHp : 0}%"></i><span>${h.away ? "away" : h.standing ? h.hp : "down"}</span></div></div>`).join(""));
         write(tools, (fighting ? button("pause", icon("pause-button"), { look: "quiet", title: "Pause (Esc or P)" }) : "") + button("music", icon("musical-notes"), { look: isOn("music") ? "quiet" : "quiet mute", title: "Music" })
             + button("sound", icon(isOn("sound") ? "speaker" : "speaker-off"), { look: isOn("sound") ? "quiet" : "quiet mute", title: "Sound" }));
 
