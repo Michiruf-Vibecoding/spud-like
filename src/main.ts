@@ -41,9 +41,9 @@ addFx(scene);
 
 // ?desync runs every tick twice and reports a difference. The end-to-end test uses it.
 const testing = new URLSearchParams(location.search).has("desync"), measured = new URLSearchParams(location.search).has("measure");
-// Before you publish the page yourself, add projectKey: your free public key from purrnet.dev.
+// The PurrNet project whose rooms a built page uses: .env.production. The dev server and the tests have none, and use test rooms.
 drawPictures(testing);
-const sim = await Simulation.load(game, { scene, canvas, desyncCheck: testing, ...(testing ? { timeTravel: { keepSeconds: 10 } } : {}) });
+const sim = await Simulation.load(game, { scene, canvas, projectKey: import.meta.env.VITE_PURRNET_PROJECT, desyncCheck: testing, ...(testing ? { timeTravel: { keepSeconds: 10 } } : {}) });
 addInvite(sim);
 addModels(sim);
 const drawUi = addUi(sim), sendStick = addTouchStick(sim, canvas);

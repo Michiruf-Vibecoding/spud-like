@@ -9,6 +9,8 @@ page.on("pageerror", (e) => console.log("[pageerror]", e.stack?.slice(0, 1200)))
 page.on("requestfailed", (r) => console.log("[failed]", r.url(), r.failure()?.errorText));
 page.on("response", (r) => { if (r.status() >= 400) console.log(`[${r.status()}]`, r.url()); });
 await page.goto(process.argv[2] ?? "http://localhost:5173/");
+// A shared link opens on PurrNet's own page first
+if (await page.locator("form[action='/_purr/play'] button").count()) await page.click("form[action='/_purr/play'] button");
 await page.waitForTimeout(8000);
 const shown = await page.locator("[data-do=play]").count();
 console.log(shown ? "ok   the title shows" : "FAIL no title");

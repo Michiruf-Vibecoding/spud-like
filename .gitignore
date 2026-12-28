@@ -5,3 +5,4 @@ src/purr.generated.d.ts
 test-results
 src/game
 .builds
+*.zip

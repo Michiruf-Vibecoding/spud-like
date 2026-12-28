@@ -41,10 +41,17 @@ Who leaves in the middle of a run finds their potato as it was when they join th
 To try it in `npm run dev`, press the backquote key for the console: `giveItem 14`, `giveWeapon 1 3`, `giveGems 200`, `giveXp 50`, `giveCrate`,
 `spawnEnemy 6`, `endWave`. Release builds leave these out.
 
-## Before publishing
+## Publishing
 
-Rooms work with no account in dev. For your own site, create a free project on purrnet.dev and pass its public key as
-`projectKey` to `Simulation.load` in `src/main.ts`.
+- **On any website:** `npm run build`, then upload what is in `dist`. It is static files, works in a folder of a site too, and needs
+  HTTPS. Cheetah's docs ask for the headers `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`.
+- **On a temporary link:** `npm run share`. It is deleted after 7 days without a play. `node tests/online.mjs <url>` then plays a
+  wave there with two players.
+
+Rooms of a build belong to the PurrNet project whose public key is in `.env.production`, and take only builds registered with it.
+`npm run build` registers them, once this machine is signed in: run `npx vite --mode production`, host a room and open the link it
+gives. On a build machine, set `PURR_CONSENSUS_PUBLISHER_TOKEN` instead, and keep it secret. The dev server and the tests need none
+of this. Everyone in a room needs the same build.
 
 ## Credits
 

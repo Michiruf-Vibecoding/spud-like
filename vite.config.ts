@@ -10,6 +10,7 @@ import purr from "@purrnet/vite";
 export default defineConfig(({ command }) => {
     const folder = command === "build" ? "src/game" : `.builds/${process.env.SPUD_BUILD ?? "dev"}`;
     return {
+        base: command === "build" ? "./" : "/",      // a build works at any address, in a folder of a site too
         cacheDir: command === "build" ? undefined : `${folder}-cache`,
         resolve: { alias: [{ find: "./game/game.js", replacement: resolve(import.meta.dirname, folder, "game.js") }] },
         server: { watch: { ignored: ["**/.builds/**", "**/test-results/**"] } },
